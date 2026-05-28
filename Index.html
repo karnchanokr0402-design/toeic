@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ลงทะเบียน – โครงการฝึกอบรมเชิงปฏิบัติการ</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Sarabun', sans-serif; background: #f0f4f8; color: #1a202c; font-size: 16px; }
+
+  /* Hero */
+  .hero {
+    background: linear-gradient(160deg, #1a3a6e 0%, #2563b0 60%, #1e88e5 100%);
+    color: white; text-align: center; padding: 40px 20px 50px;
+  }
+  .hero-logo {
+    width: 56px; height: 56px; border-radius: 50%;
+    background: rgba(255,255,255,0.15); display: flex; align-items: center;
+    justify-content: center; margin: 0 auto 16px; font-size: 22px;
+  }
+  .hero h1 { font-size: clamp(18px,4vw,24px); font-weight: 700; line-height: 1.4; }
+  .hero p { margin-top: 8px; opacity: .85; font-size: 14px; }
+  .hero-meta { display: flex; gap: 12px; justify-content: center; margin-top: 16px; flex-wrap: wrap; }
+  .hero-badge {
+    background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.3);
+    border-radius: 20px; padding: 5px 14px; font-size: 13px; display: flex; gap: 6px; align-items: center;
+  }
+
+  /* Stepper */
+  .stepper {
+    display: flex; background: white; border-bottom: 1px solid #e2e8f0;
+    position: sticky; top: 0; z-index: 10;
+  }
+  .step {
+    flex: 1; text-align: center; padding: 14px 8px; font-size: 13px;
+    color: #94a3b8; border-bottom: 3px solid transparent; cursor: default;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .step.active { color: #2563b0; border-bottom-color: #2563b0; }
+  .step.done { color: #16a34a; border-bottom-color: #16a34a; }
+  .step-num {
+    width: 26px; height: 26px; border-radius: 50%; border: 2px solid currentColor;
+    display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px;
+  }
+  .step.done .step-num { background: #16a34a; color: white; border-color: #16a34a; }
+  .step.active .step-num { background: #2563b0; color: white; }
+
+  /* Sections */
+  .page { display: none; max-width: 600px; margin: 0 auto; padding: 20px 16px 60px; }
+  .page.active { display: block; }
+
+  /* Cards */
+  .card {
+    background: white; border-radius: 12px; border: 1px solid #e2e8f0;
+    padding: 20px; margin-bottom: 16px;
+  }
+  .card-title {
+    font-size: 14px; font-weight: 700; color: #2563b0;
+    display: flex; gap: 8px; align-items: center; margin-bottom: 16px;
+  }
+
+  /* Form */
+  .form-row { display: flex; gap: 12px; }
+  .form-group { flex: 1; margin-bottom: 14px; }
+  label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; color: #374151; }
+  label .req { color: #e53e3e; }
+  input[type=text], input[type=email], input[type=tel], select, textarea {
+    width: 100%; padding: 9px 12px; border: 1px solid #d1d5db;
+    border-radius: 8px; font-size: 15px; font-family: inherit;
+    background: white; color: #1a202c; transition: border .2s;
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: none; border-color: #2563b0; box-shadow: 0 0 0 3px rgba(37,99,176,.15);
+  }
+  input::placeholder { color: #9ca3af; }
+  select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24'%3E%3Cpath fill='%236b7280' d='M7 10l5 5 5-5z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
+
+  /* File upload */
+  .file-area {
+    border: 2px dashed #cbd5e1; border-radius: 10px; padding: 28px;
+    text-align: center; cursor: pointer; transition: all .2s; background: #f8fafc;
+  }
+  .file-area:hover { border-color: #2563b0; background: #eff6ff; }
+  .file-area.has-file { border-color: #16a34a; background: #f0fdf4; }
+  .file-area input { display: none; }
+  .file-icon { font-size: 28px; margin-bottom: 8px; }
+  .file-label { font-size: 14px; color: #64748b; }
+  .file-name { font-size: 13px; color: #16a34a; font-weight: 600; margin-top: 6px; }
+
+  /* Transfer info */
+  .transfer-box {
+    background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 18px;
+  }
+  .transfer-box h3 { font-size: 15px; color: #1d4ed8; margin-bottom: 12px; }
+  .transfer-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #dbeafe; font-size: 14px; }
+  .transfer-row:last-child { border: none; }
+  .transfer-label { color: #64748b; }
+  .transfer-value { font-weight: 700; color: #1e40af; }
+  .amount { font-size: 22px; color: #1d4ed8; }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 12px 24px; border-radius: 9px; font-size: 15px;
+    font-weight: 700; font-family: inherit; cursor: pointer;
+    border: none; transition: all .2s;
+  }
+  .btn-primary { background: #2563b0; color: white; }
+  .btn-primary:hover { background: #1d4ed8; }
+  .btn-primary:disabled { background: #94a3b8; cursor: not-allowed; }
+  .btn-outline { background: white; color: #374151; border: 1px solid #d1d5db; }
+  .btn-outline:hover { background: #f1f5f9; }
+  .btn-row { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; }
+
+  /* Summary */
+  .summary-header {
+    text-align: center; padding: 20px 0;
+  }
+  .summary-check {
+    width: 64px; height: 64px; background: #16a34a; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 28px; color: white; margin: 0 auto 12px;
+  }
+  .summary-table { width: 100%; font-size: 14px; }
+  .summary-table tr td { padding: 7px 0; vertical-align: top; }
+  .summary-table td:first-child { color: #64748b; width: 140px; }
+  .summary-table td:last-child { font-weight: 600; color: #1a202c; }
+
+  /* Warning box */
+  .warn-box {
+    background: #fffbeb; border: 1px solid #fcd34d; border-radius: 10px;
+    padding: 14px 16px; font-size: 13px; color: #78350f; margin-top: 14px;
+    display: flex; gap: 8px;
+  }
+
+  /* Hint */
+  .hint { font-size: 12px; color: #94a3b8; margin-top: 4px; }
+
+  /* Error */
+  .error-msg { color: #dc2626; font-size: 12px; margin-top: 4px; display: none; }
+
+  @media (max-width: 480px) {
+    .form-row { flex-direction: column; gap: 0; }
+    .step span:last-child { display: none; }
+  }
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<!-- Hero -->
+<div class="hero">
+  <div class="hero-logo">🩺</div>
+  <h1>โครงการฝึกอบรมเชิงปฏิบัติการ<br>เรื่อง อัลตราซาวด์สำหรับแพทย์ทั่วไป</h1>
+  <p>คณะแพทยศาสตร์ มหาวิทยาลัยขอนแก่น</p>
+  <div class="hero-meta">
+    <div class="hero-badge">📅 13–15 กรกฎาคม 2569</div>
+    <div class="hero-badge">📍 โรงแรมบายาสิตา มหาวิทยาลัยขอนแก่น</div>
+  </div>
+</div>
+
+<!-- Stepper -->
+<div class="stepper">
+  <div class="step active" id="tab1">
+    <div class="step-num">1</div>
+    <span>ข้อมูลผู้ลงทะเบียน</span>
+  </div>
+  <div class="step" id="tab2">
+    <div class="step-num">2</div>
+    <span>ชำระค่าลงทะเบียน</span>
+  </div>
+  <div class="step" id="tab3">
+    <div class="step-num">3</div>
+    <span>ออกใบเสร็จ</span>
+  </div>
+</div>
+
+<!-- ===== SECTION 1: ข้อมูลส่วนตัว ===== -->
+<div class="page active" id="section1">
+
+  <div class="card">
+    <div class="card-title">👤 ข้อมูลส่วนตัวและการประกอบวิชาชีพ</div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>ชื่อ <span class="req">*</span></label>
+        <input type="text" id="fname" placeholder="ชื่อ">
+      </div>
+      <div class="form-group">
+        <label>นามสกุล <span class="req">*</span></label>
+        <input type="text" id="lname" placeholder="นามสกุล">
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>เลขที่ใบประกอบวิชาโรคศิลป์ <span class="req">*</span></label>
+      <input type="text" id="license" placeholder="เช่น ว.12345">
+    </div>
+
+    <div class="form-group">
+      <label>ตำแหน่ง</label>
+      <select id="position">
+        <option value="">— กรุณาเลือกตำแหน่ง —</option>
+        <option>นายแพทย์</option>
+        <option>แพทย์หญิง</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">🏥 ที่อยู่สังกัดโรงพยาบาล</div>
+
+    <div class="form-group">
+      <label>สังกัดโรงพยาบาล <span class="req">*</span></label>
+      <input type="text" id="hospital" placeholder="ชื่อโรงพยาบาล">
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>อำเภอ <span class="req">*</span></label>
+        <input type="text" id="district" placeholder="อำเภอ">
+      </div>
+      <div class="form-group">
+        <label>จังหวัด <span class="req">*</span></label>
+        <input type="text" id="province" placeholder="จังหวัด">
+      </div>
+      <div class="form-group" style="max-width:100px;">
+        <label>รหัสไปรษณีย์ <span class="req">*</span></label>
+        <input type="text" id="postcode" placeholder="00000" maxlength="5">
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📞 ช่องทางการติดต่อ</div>
+
+    <div class="form-group">
+      <label>โทรศัพท์มือถือ <span class="req">*</span></label>
+      <input type="tel" id="mobile" placeholder="0xxxxxxxxx" maxlength="10">
+    </div>
+
+    <div class="form-group">
+      <label>อีเมล (Email) <span class="req">*</span></label>
+      <input type="text" id="email" placeholder="example@hospital.go.th">
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <div></div>
+    <button class="btn btn-primary" onclick="goStep2()">ถัดไป: ชำระค่าลงทะเบียน →</button>
+  </div>
+</div>
+
+<!-- ===== SECTION 2: ชำระเงิน ===== -->
+<div class="page" id="section2">
+
+  <div class="card">
+    <div class="card-title">💳 ข้อมูลการโอนเงิน</div>
+    <div class="transfer-box">
+      <h3>ธนาคารไทยพาณิชย์ (SCB)</h3>
+      <div class="transfer-row">
+        <span class="transfer-label">เลขบัญชี</span>
+        <span class="transfer-value">551-3-02668-4</span>
+      </div>
+      <div class="transfer-row">
+        <span class="transfer-label">ชื่อบัญชี</span>
+        <span class="transfer-value">เงินรายได้ มข. (คณะแพทยศาสตร์)</span>
+      </div>
+    </div>
+    <div class="hint" style="margin-top:10px;">กรุณาโอนเงินก่อนแนบสลิป และตรวจสอบชื่อบัญชีให้ถูกต้องทุกครั้ง</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📎 แนบหลักฐานการชำระเงิน</div>
+    <div class="file-area" id="fileArea" onclick="document.getElementById('fileInput').click()">
+      <input type="file" id="fileInput" accept="image/*,.pdf" onchange="onFileChange(this)">
+      <div class="file-icon">🖼</div>
+      <div class="file-label">แตะเพื่อเลือกไฟล์สลิป<br><span style="font-size:12px;color:#94a3b8">รองรับ JPG, PNG, PDF</span></div>
+      <div class="file-name" id="fileName" style="display:none"></div>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn btn-outline" onclick="showSection('section1','tab1')">← ย้อนกลับ</button>
+    <button class="btn btn-primary" onclick="goStep3()">ถัดไป: ออกใบเสร็จ →</button>
+  </div>
+</div>
+
+<!-- ===== SECTION 3: ออกใบเสร็จ + สรุป ===== -->
+<div class="page" id="section3">
+
+  <div class="card">
+    <div class="card-title">🧾 ข้อมูลออกใบเสร็จ</div>
+    <div class="hint" style="margin-bottom:12px;font-size:13px;color:#dc2626;">⚠️ กรุณาตรวจสอบให้ถูกต้อง เพราะไม่สามารถแก้ไขได้ภายหลัง</div>
+
+    <div class="form-group">
+      <label>ออกใบเสร็จในนาม <span class="req">*</span></label>
+      <input type="text" id="receiptName" placeholder="ชื่อ-นามสกุล หรือหน่วยงาน">
+    </div>
+
+    <div class="form-group">
+      <label>ที่อยู่ในการออกใบเสร็จ <span class="req">*</span></label>
+      <textarea id="receiptAddress" rows="3" placeholder="เช่น 123 หมู่ 16 ถนนมิตรภาพ ตำบลในเมือง อำเภอเมืองขอนแก่น จังหวัดขอนแก่น 40002" style="resize:vertical;"></textarea>
+    </div>
+  </div>
+
+  <!-- สรุปข้อมูลทั้งหมด -->
+  <div class="card" id="summaryCard" style="display:none">
+    <div class="card-title">📋 สรุปข้อมูลการลงทะเบียน</div>
+    <table class="summary-table">
+      <tr><td>ชื่อ-นามสกุล</td><td id="s-name"></td></tr>
+      <tr><td>เลขใบประกอบฯ</td><td id="s-license"></td></tr>
+      <tr><td>ตำแหน่ง</td><td id="s-position"></td></tr>
+      <tr><td>โรงพยาบาล</td><td id="s-hospital"></td></tr>
+      <tr><td>อำเภอ/จังหวัด</td><td id="s-location"></td></tr>
+      <tr><td>โทรศัพท์</td><td id="s-mobile"></td></tr>
+      <tr><td>อีเมล</td><td id="s-email"></td></tr>
+      <tr><td>ชื่อใบเสร็จ</td><td id="s-receiptName"></td></tr>
+      <tr><td>ที่อยู่ใบเสร็จ</td><td id="s-receiptAddress"></td></tr>
+      <tr><td>หลักฐานโอนเงิน</td><td id="s-file"></td></tr>
+    </table>
+
+    <div class="warn-box">
+      ⚠️ <span>กรุณาตรวจสอบข้อมูลทุกช่องให้ถูกต้องก่อนกดยืนยัน <strong>ไม่สามารถแก้ไขได้ภายหลัง</strong></span>
+    </div>
+  </div>
+
+  <div class="btn-row" id="step3Btns">
+    <button class="btn btn-outline" onclick="showSection('section2','tab2')">← ย้อนกลับ</button>
+    <button class="btn btn-primary" onclick="previewSummary()">ตรวจสอบข้อมูล →</button>
+  </div>
+
+  <div style="margin-top:16px;display:none" id="confirmRow">
+    <button class="btn btn-primary" id="submitBtn" onclick="submitForm()" style="width:100%;justify-content:center;">
+      ✓ ยืนยันและส่งข้อมูล
+    </button>
+  </div>
+</div>
+
+<!-- ===== SECTION SUCCESS ===== -->
+<div class="page" id="sectionSuccess">
+  <div class="card">
+    <div class="summary-header">
+      <div class="summary-check">✓</div>
+      <h2 style="font-size:20px;color:#16a34a;margin-bottom:8px;">ลงทะเบียนสำเร็จ!</h2>
+      <p style="color:#64748b;font-size:14px;">ขอบคุณที่ลงทะเบียน เจ้าหน้าที่จะตรวจสอบและยืนยันการลงทะเบียนของท่านทางอีเมล</p>
+    </div>
+    <table class="summary-table" style="margin-top:16px;">
+      <tr><td>ชื่อ</td><td id="ok-name"></td></tr>
+      <tr><td>โรงพยาบาล</td><td id="ok-hospital"></td></tr>
+      <tr><td>อีเมล</td><td id="ok-email"></td></tr>
+    </table>
+  </div>
+</div>
+
+<script>
+// ===== SUPABASE =====
+const SUPABASE_URL = "https://eecvyorbzutaioqmpamr.supabase.co";
+const SUPABASE_KEY = "sb_publishable_G49KhCs_eUcnE6h39DrpWw_okVTbSfg";
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// ===== HELPERS =====
+function val(id){ return document.getElementById(id).value.trim(); }
+
+function showSection(sectionId, tabId){
+  document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
+  document.getElementById(sectionId).classList.add('active');
+  document.querySelectorAll('.step').forEach(el => el.classList.remove('active'));
+  document.getElementById(tabId).classList.add('active');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function markDone(tabId){
+  document.getElementById(tabId).classList.remove('active');
+  document.getElementById(tabId).classList.add('done');
+  document.getElementById(tabId).querySelector('.step-num').textContent = '✓';
+}
+
+function onFileChange(input){
+  const file = input.files[0];
+  if(!file) return;
+  document.getElementById('fileArea').classList.add('has-file');
+  const fn = document.getElementById('fileName');
+  fn.style.display = 'block';
+  fn.textContent = '✓ ' + file.name;
+}
+
+// ===== STEP 1 → 2 =====
+function goStep2(){
+  const required = [
+    { id:'fname', label:'ชื่อ' },
+    { id:'lname', label:'นามสกุล' },
+    { id:'license', label:'เลขที่ใบประกอบวิชาโรคศิลป์' },
+    { id:'hospital', label:'สังกัดโรงพยาบาล' },
+    { id:'district', label:'อำเภอ' },
+    { id:'province', label:'จังหวัด' },
+    { id:'postcode', label:'รหัสไปรษณีย์' },
+    { id:'mobile', label:'โทรศัพท์มือถือ' },
+    { id:'email', label:'อีเมล' },
+  ];
+  for(const f of required){
+    if(!val(f.id)){ alert('กรุณากรอก ' + f.label); document.getElementById(f.id).focus(); return; }
+  }
+
+  markDone('tab1');
+  showSection('section2','tab2');
+}
+
+// ===== STEP 2 → 3 =====
+function goStep3(){
+  if(!document.getElementById('fileInput').files[0]){
+    alert('กรุณาแนบหลักฐานการชำระเงิน'); return;
+  }
+  markDone('tab2');
+  showSection('section3','tab3');
+}
+
+// ===== PREVIEW SUMMARY =====
+function previewSummary(){
+  if(!val('receiptName')){ alert('กรุณากรอกออกใบเสร็จในนาม'); document.getElementById('receiptName').focus(); return; }
+  if(!val('receiptAddress')){ alert('กรุณากรอกที่อยู่ในการออกใบเสร็จ'); document.getElementById('receiptAddress').focus(); return; }
+
+  document.getElementById('s-name').textContent = val('fname') + ' ' + val('lname');
+  document.getElementById('s-license').textContent = val('license');
+  document.getElementById('s-position').textContent = document.getElementById('position').value || '(ไม่ระบุ)';
+  document.getElementById('s-hospital').textContent = val('hospital');
+  document.getElementById('s-location').textContent = val('district') + ' ' + val('province') + ' ' + val('postcode');
+  document.getElementById('s-mobile').textContent = val('mobile');
+  document.getElementById('s-email').textContent = val('email');
+  document.getElementById('s-receiptName').textContent = val('receiptName');
+  document.getElementById('s-receiptAddress').textContent = val('receiptAddress') || '(ไม่ระบุ)';
+  const file = document.getElementById('fileInput').files[0];
+  document.getElementById('s-file').textContent = file ? file.name : '-';
+
+  document.getElementById('summaryCard').style.display = 'block';
+  document.getElementById('step3Btns').style.display = 'none';
+  document.getElementById('confirmRow').style.display = 'block';
+
+  document.getElementById('summaryCard').scrollIntoView({ behavior:'smooth', block:'start' });
+}
+
+// ===== SUBMIT =====
+async function submitForm(){
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ กำลังส่งข้อมูล...';
+
+  const data = {
+    fname: val('fname'),
+    lname: val('lname'),
+    license: val('license'),
+    position: document.getElementById('position').value,
+    hospital: val('hospital'),
+    district: val('district'),
+    province: val('province'),
+    postcode: val('postcode'),
+    mobile: val('mobile'),
+    email: val('email'),
+    receiptName: val('receiptName'),
+    receiptAddress: val('receiptAddress'),
+  };
+
+  try {
+    const file = document.getElementById('fileInput').files[0];
+    const fileName = "receipt_" + Date.now() + "_" + file.name;
+
+    const { error: uploadError } = await db.storage.from('receipts').upload(fileName, file);
+    if(uploadError) throw uploadError;
+
+    const { data: urlData } = db.storage.from('receipts').getPublicUrl(fileName);
+
+    const { error: insertError } = await db.from('registrations').insert([{
+      ...data, file_url: urlData.publicUrl
+    }]);
+    if(insertError) throw insertError;
+
+    document.getElementById('ok-name').textContent = data.fname + ' ' + data.lname;
+    document.getElementById('ok-hospital').textContent = data.hospital;
+    document.getElementById('ok-email').textContent = data.email;
+
+    document.querySelectorAll('.step').forEach(el => el.classList.remove('active','done'));
+    showSection('sectionSuccess', 'tab3');
+    document.getElementById('tab3').classList.add('done');
+    document.getElementById('tab3').querySelector('.step-num').textContent = '✓';
+
+  } catch(err){
+    alert('❌ เกิดข้อผิดพลาด: ' + err.message);
+    btn.disabled = false;
+    btn.textContent = '✓ ยืนยันและส่งข้อมูล';
+  }
+}
+</script>
+</body>
+</html>
